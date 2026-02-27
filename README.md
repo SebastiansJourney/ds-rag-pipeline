@@ -1,189 +1,222 @@
+# 📚 RAG Pipeline — Retrieval-Augmented Generation
 
-[![Shipping files](https://github.com/neuefische/ds-rag-pipline/actions/workflows/workflow-02.yml/badge.svg?branch=main&event=workflow_dispatch)](https://github.com/neuefische/ds-rag-pipline/actions/workflows/workflow-02.yml)
+> A complete RAG system built from scratch — from raw PDF to an interactive, document-grounded Q&A console.
 
-## Retrieval Augmented Generation (RAG) with LangChain
-
-This workshop teaches how to build RAG systems that overcome Large Language Model limitations by augmenting prompts with retrieved external information from documents.
-
-### What You'll Learn
-
-**Core Concept**: Build RAG systems that address LLM limitations (hallucinations, outdated knowledge, lack of domain-specific data) by retrieving relevant information from external documents and combining it with your queries.
-
-#### Learning Objectives
-
-By completing this workshop, you will:
-
-1. **Understand RAG fundamentals** - Learn why RAG is needed vs. fine-tuning, and how it provides transparent outputs with fewer hallucinations
-2. **Document processing** - Load PDFs and chunk text to fit LLM context windows
-3. **Embeddings & vector storage** - Convert text to numerical vectors using HuggingFace models and store them in FAISS vector database
-4. **Retrieval systems** - Implement semantic similarity search to find relevant documents
-5. **LLM integration** - Connect retrieval systems to language models (using free Groq/Llama models)
-6. **Build interactive Q&A** - Create a chat interface for querying PDF documents
-
-### Technical Stack
-
-- **LangChain** - Framework for LLM applications
-- **FAISS** - Facebook's similarity search library for vector storage
-- **HuggingFace Embeddings** - Open-source embedding models
-- **Groq/Llama** - Free LLM inference
-- **Sample data** - Research papers included for practice (pharmaceutical documentation and AI research)
-
-### Workshop Structure
-
-Two parallel notebooks are provided:
-- **RAG-Pipeline-Llama.ipynb** - Complete walkthrough with detailed explanations and working code
-- **RAG_Exercise_Notebook.ipynb** - Hands-on exercises with empty functions for you to implement
-
-The workshop covers 7 exercises that guide you through the 5-step RAG pipeline shown below.
-
-### Prerequisites
-
-You will need a free Groq API key. Create a `.env` file in the project root with:
-```
-GROQ_API_KEY=<your groq api key>
-```
-
-- [Groq API Key](https://console.groq.com/playground) can be generated and used free of charge
-
-## Environment
-
-### **`macOS`** type the following commands :
-
-
-- Install the virtual environment and the required packages by following commands:
-
-    ```BASH
-    pyenv local 3.11.3
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install --upgrade pip
-    pip install -r requirements.txt
-    ```
-### **`WindowsOS`** type the following commands :
-
-- Install the virtual environment and the required packages by following commands.
-
-   For `PowerShell` CLI :
-
-    ```PowerShell
-    pyenv local 3.11.3
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
-    python -m pip install --upgrade pip
-    pip install -r requirements.txt
-    ```
-
-    For `Git-Bash` CLI :
-    ```
-    pyenv local 3.11.3
-    python -m venv .venv
-    source .venv/Scripts/activate
-    python -m pip install --upgrade pip
-    pip install -r requirements.txt
-    ```
+[![Python](https://img.shields.io/badge/Python-3.11.3-3776AB?logo=python&logoColor=white)](https://python.org)
+[![LangChain](https://img.shields.io/badge/Framework-LangChain-1C3B5A)](https://github.com/langchain-ai/langchain)
+[![FAISS](https://img.shields.io/badge/Vector%20Store-FAISS-00599C)](https://github.com/facebookresearch/faiss)
+[![Groq](https://img.shields.io/badge/LLM-Groq%20%2F%20llama--3.3--70b-F55036)](https://groq.com)
+[![HuggingFace](https://img.shields.io/badge/Embeddings-HuggingFace-FFD21E?logo=huggingface)](https://huggingface.co)
 
 ---
 
-### RAG Workflow Explained
+## What it does
 
-[![RAG Workflow Video](https://img.youtube.com/vi/_HQ2H_0Ayy0/0.jpg)](https://youtu.be/_HQ2H_0Ayy0?si=YhNR2fJI-D4llrSo)
+RAG (Retrieval-Augmented Generation) solves one of the core problems with LLMs: **they can't answer questions about your documents.**
 
-*Click the image above to watch a video explanation of the RAG workflow*
+This pipeline takes a PDF, processes it into a searchable vector database, and connects it to an LLM — so the model answers questions based on actual document content, with source references, instead of hallucinating.
 
-![RAG Workflow Diagram](./Images/RAG_steps.png)
+**Use case:** A German pharmaceutical package insert (Paracetamol 500mg) is used as the document corpus. The system answers medical questions grounded in the actual leaflet text, with page-level source attribution.
 
-The RAG system operates in two main stages: **Ingestion** (preparing your knowledge base) and **Inference** (answering user queries).
+```
+❓ Frage: Wie viel Paracetamol darf ich maximal pro Tag nehmen?
 
-#### **Ingestion Stage** (Preparing Your Knowledge Base)
+🤖 Antwort: Die maximale Tagesgesamtdosis von Paracetamol beträgt
+   60 mg/kg Körpergewicht.
 
-This stage happens once to prepare your documents for retrieval.
+📚 Quellen: Seite(n) 1
+```
 
-![Ingestion Stage - Steps 1 & 2](./Images/RAG_step1_step2.png)
+---
 
-**STEP 1 - Load Documents**: Start with your source documents (PDFs, text files, etc.)
+## Why RAG — and not fine-tuning?
 
-**STEP 2 - Pre-processing & Chunking**: Split documents into smaller chunks that fit within LLM context windows. This makes retrieval more precise and manageable.
+| | Fine-tuning | RAG |
+|---|---|---|
+| Updates knowledge | Requires retraining | Just update the documents |
+| Source transparency | ❌ Black box | ✅ Returns source chunks |
+| Cost | High (GPU training) | Low (inference only) |
+| Hallucination risk | High | Significantly reduced |
+| Best for | Style/behaviour | Domain knowledge Q&A |
 
-![Ingestion Stage - Step 3](./Images/RAG_step3.png)
+---
 
-**STEP 3 - Create Embeddings**: Use an embedding model to convert each chunk into a numerical vector representation. These embeddings capture the semantic meaning of the text and are stored in a Vector Database (like FAISS) for efficient similarity search.
+## How RAG Works
 
-#### **Inference Stage** (Answering User Queries)
+The pipeline runs in two stages:
 
-This stage happens every time a user asks a question and consists of three phases: Retrieval, Augmentation, and Generation.
+### Stage 1 — Ingestion (build the knowledge base)
 
-![Inference Stage - Steps 4 & 5](./Images/RAG_step4_step5.png)
+```
+📄 PDF
+  │
+  ▼
+Load Document (PyPDFLoader)
+  │
+  ▼
+Chunk Text (RecursiveCharacterTextSplitter)
+  │   chunk_size=500, chunk_overlap=50
+  ▼
+Create Embeddings (HuggingFace: all-mpnet-base-v2)
+  │
+  ▼
+Store in Vector Database (FAISS index)
+```
 
-**Retrieval Phase (Step 4):**
-- When a user submits a query, it gets converted into an embedding using the same embedding model
-- The system performs similarity search in the Vector Database, comparing the query embedding against stored chunk embeddings
-- The most relevant chunks (context) are retrieved based on similarity scores
+### Stage 2 — Inference (answer a question)
 
-**Augmentation Phase (Step 5):**
-- The original query text is combined with the retrieved context using a prompt template
-- This creates an enriched prompt that contains both the user's question and relevant background information
+```
+👤 User Query
+  │
+  ▼
+Embed Query (same embedding model)
+  │
+  ▼
+Similarity Search → retrieve top-k relevant chunks
+  │
+  ▼
+Augment prompt: Query + Retrieved Context
+  │
+  ▼
+LLM Generation (Groq / llama-3.3-70b)
+  │
+  ▼
+✨ Answer + Source References
+```
 
-**Generation Phase (Step 5):**
-- The enriched prompt is sent to the LLM (Large Language Model)
-- The LLM generates a response based on both the query and the retrieved context
-- The response is returned to the user
+---
 
-This workflow ensures that the LLM has access to relevant, up-to-date information from your documents, reducing hallucinations and improving answer accuracy.
+## Workshop Structure
 
-## Real-World Applications of RAG Systems
+This repo follows a **7-exercise progression** — each step builds on the previous one:
 
-RAG systems are deployed across numerous industries where combining retrieval with generation improves accuracy and reduces hallucinations:
+| Exercise | Topic | Key Concept |
+|---|---|---|
+| 1 | LLM Setup | Connect to Groq API, instantiate Llama |
+| 2 | PDF Loading | PyPDFLoader, document metadata |
+| 3 | Text Chunking | RecursiveCharacterTextSplitter, overlap |
+| 4 | Embeddings & Vector Store | HuggingFace embeddings → FAISS index |
+| 5 | Retrieval | Similarity search, top-k retriever |
+| 6 | RAG Chain | Connect retriever + LLM via LangChain |
+| 7 | Interactive Console | Custom terminal Q&A interface (rag_chat.py) |
 
-### Journalism & Media
-- **News archives search and fact-checking** - Verify claims against historical articles and trusted sources
-- **Investigative journalism research** - Quickly retrieve relevant past reporting and documents
-- **Quote verification and source attribution** - Ensure accuracy of citations and context
-- **Historical contextualization** - Connect current events with relevant background information
+Two notebooks are provided:
+- **RAG-Pipeline-Llama.ipynb** — complete walkthrough with explanations and working code
+- **RAG_Exercise_Notebook.ipynb** — hands-on exercises with empty functions to implement yourself
 
-### Legal
-- **Case law research** - Find relevant precedents and legal opinions
-- **Contract analysis** - Review and compare contractual language across documents
-- **Due diligence** - Search through large document collections efficiently
-- **Regulatory compliance** - Query regulations and policy documents
+---
 
-### Healthcare
-- **Medical literature search** - Help clinicians find relevant research and treatment guidelines
-- **Clinical decision support** - Retrieve patient-specific information and recommendations
-- **Drug interaction checking** - Query pharmaceutical databases for safety information
-- **Medical education** - Interactive Q&A over medical textbooks and journals
+## Tech Stack
 
-### Customer Support
-- **Knowledge base chatbots** - Answer customer questions using company documentation
-- **Technical support assistants** - Troubleshoot issues with product manuals
-- **FAQ automation** - Provide accurate answers from support articles
+| Layer | Technology |
+|---|---|
+| Framework | [LangChain](https://github.com/langchain-ai/langchain) |
+| Vector Store | [FAISS](https://github.com/facebookresearch/faiss) |
+| Embeddings | HuggingFace · sentence-transformers/all-mpnet-base-v2 |
+| LLM | Groq API · llama-3.3-70b-versatile |
+| Document Loading | PyPDFLoader |
+| Interface | Custom Python terminal console |
+| Language | Python 3.11.3 |
 
-### Education
-- **Personalized tutoring systems** - Answer student questions using course materials
-- **Research paper discovery** - Help students find relevant academic literature
-- **Interactive course assistants** - Q&A over textbooks and lecture notes
+---
 
-### Enterprise & Business
-- **Internal knowledge management** - Search company wikis, policies, and documentation
-- **Compliance Q&A** - Query corporate policies and regulatory requirements
-- **Market intelligence** - Retrieve insights from research reports and market data
-- **Onboarding assistants** - Help new employees find relevant company information
+## Real-World Applications
 
-### Finance
-- **Financial report analysis** - Extract insights from earnings reports and filings
-- **Investment research** - Query analyst reports and market data
-- **Risk assessment** - Retrieve relevant financial regulations and compliance documents
-- **Market sentiment analysis** - Analyze news and social media with historical context
+RAG is one of the most widely deployed AI patterns in production. Understanding it opens doors across industries:
 
-### E-commerce
-- **Product search and recommendations** - Match customer queries with detailed product specifications
-- **Review analysis** - Summarize and query customer feedback
-- **Inventory intelligence** - Search catalog data with natural language
+**Healthcare** — medical literature search, drug interaction checking, clinical decision support
 
-### References
+**Legal** — case law research, contract analysis, regulatory compliance Q&A
 
-- Lewis, P., et al. (2020). "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks." *NeurIPS 2020*. [arXiv:2005.11401](https://arxiv.org/abs/2005.11401)
-- Gao, Y., et al. (2023). "Retrieval-Augmented Generation for Large Language Models: A Survey." *arXiv preprint*. [arXiv:2312.10997](https://arxiv.org/abs/2312.10997)
-- Ram, O., et al. (2023). "In-Context Retrieval-Augmented Language Models." *ACL 2023*. [arXiv:2302.00083](https://arxiv.org/abs/2302.00083)
-- Borgeaud, S., et al. (2022). "Improving language models by retrieving from trillions of tokens." *ICML 2022*. [arXiv:2112.04426](https://arxiv.org/abs/2112.04426)
-- Izacard, G., & Grave, E. (2021). "Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering." *EACL 2021*. [arXiv:2007.01282](https://arxiv.org/abs/2007.01282)
-- A beginner’s guide to building a Retrieval Augmented Generation (RAG) application from scratch[Rag from scratch tutorial](https://learnbybuilding.ai/tutorial/rag-from-scratch/)
+**Enterprise** — internal knowledge management, onboarding assistants, compliance Q&A
+
+**Finance** — financial report analysis, investment research, risk assessment
+
+**Customer Support** — knowledge base chatbots, technical support assistants
+
+**Education** — personalized tutoring, interactive course assistants, research discovery
+
+---
+
+## Prerequisites
+
+You need a free **Groq API Key** → [Get one here](https://console.groq.com/playground)
+
+Create a `.env` file in the project root:
+
+```env
+GROQ_API_KEY="your_api_key_here"
+```
+
+---
+
+## Installation
+
+**macOS / Linux**
+
+```bash
+pyenv local 3.11.3
+python -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+**Windows (PowerShell)**
+
+```powershell
+pyenv local 3.11.3
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+**Windows (Git Bash)**
+
+```bash
+pyenv local 3.11.3
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+---
+
+## Usage
+
+**Work through the exercises in the notebook:**
+
+```bash
+jupyter notebook RAG_Exercise_Notebook.ipynb
+```
+
+**Or run the interactive terminal console directly:**
+
+```bash
+python rag_chat.py
+```
+
+---
+
+## Further Reading
+
+- Lewis et al. (2020) — [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401) · *NeurIPS 2020*
+- Gao et al. (2023) — [RAG for Large Language Models: A Survey](https://arxiv.org/abs/2312.10997)
+- [RAG from scratch — beginner tutorial](https://learnbybuilding.ai/tutorial/rag-from-scratch/)
+
+---
+
+## Project Background
+
+Built as part of the **AIPM Bootcamp** (neuefische, Cohort 1 · 2025/26).
+
+This workshop covered the full RAG stack from first principles — no shortcuts. Starting from raw PDF loading, through chunking strategy, embedding models, and vector stores, to a complete LangChain Q&A pipeline with a custom terminal interface. The pharmaceutical domain (German package insert) was chosen to test retrieval precision on structured, domain-specific text.
+
+---
+
+## Author
+
+**Sebastian** · AIPM Bootcamp · neuefische 2025/26
+[GitHub](https://github.com/SebastiansJourney) · [LinkedIn](YOUR_LINKEDIN_URL_HERE)
